@@ -1,0 +1,5 @@
+{
+  "name": "EduSync Multi-Institution Manager",
+  "description": "A comprehensive multi-institution management system for tracking teachers, students, attendance, and payments with role-based access control.",
+  "requestFramePermissions": []
+}
