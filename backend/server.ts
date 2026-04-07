@@ -4,7 +4,27 @@ import path from "path";
 import { fileURLToPath } from "url";
 import mysql from "mysql2/promise";
 import dotenv from "dotenv";
+import cors from "cors";
 dotenv.config();
+
+
+
+async function testDB() {
+  try {
+    const conn = await mysql.createConnection({
+      host: process.env.DB_HOST,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+    });
+
+    console.log("✅ DB Connected!");
+  } catch (err) {
+    console.error("❌ DB Error:", err);
+  }
+}
+
+testDB();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,9 +45,10 @@ const [rows]: any = await db.execute(
 
 async function startServer() {
   const app = express();
+  app.use(cors());
   app.use(express.json());
 
-  const PORT = 3000;
+  const PORT = 5000;
 
   // --- API ROUTES ---
 
@@ -337,15 +358,16 @@ async function startServer() {
   app.get("/api/students", async (req, res) => {
     try {
       const { institution_id } = req.query;
-    
+
       const [students]: any = await db.execute(
         `SELECT 
           s.*,
-          
+
           c.category_name,
           cg.grade,
 
           sc.id as student_course_id,
+          sc.category_grade_id,
 
           sa.teacher_id,
           sa.slot_id,
@@ -353,18 +375,20 @@ async function startServer() {
           ts.day_of_week,
           ts.start_time,
 
-          COUNT(a.id) AS attended_classes,
+          COUNT(DISTINCT a.id) AS attended_classes,
           c.classes AS total_classes
 
         FROM students s
 
-        -- latest course
+        -- ✅ FIXED: always pick correct course
         LEFT JOIN student_courses sc 
           ON sc.id = (
-            SELECT sc2.id 
+            SELECT sc2.id
             FROM student_courses sc2
             WHERE sc2.student_id = s.id
-            ORDER BY sc2.id DESC
+            ORDER BY 
+              (sc2.status = 'active') DESC,
+              sc2.id DESC
             LIMIT 1
           )
 
@@ -374,7 +398,6 @@ async function startServer() {
         LEFT JOIN category_grades cg 
           ON COALESCE(sc.category_grade_id, s.category_grade_id) = cg.id
 
-        -- latest assignment
         LEFT JOIN student_assignments sa 
           ON sa.id = (
             SELECT sa2.id
@@ -390,14 +413,14 @@ async function startServer() {
         LEFT JOIN teacher_slots ts 
           ON sa.slot_id = ts.id
 
-        -- 🔥 attendance join
         LEFT JOIN attendance a 
           ON a.student_course_id = sc.id 
           AND a.status = 'Present'
 
         WHERE s.institution_id = ?
 
-        GROUP BY s.id`,
+        -- ✅ IMPORTANT FIX
+        GROUP BY s.id, sc.id, cg.id, c.id`,
         [institution_id]
       );
 
@@ -408,8 +431,6 @@ async function startServer() {
         return {
           ...s,
           progress: `${attended}/${total}`,
-          // progress_status:
-          //   total > 0 && attended >= total ? "Completed" : "In Progress"
           progress_status:
             total === 0
               ? "Not Started"
@@ -419,15 +440,109 @@ async function startServer() {
         };
       });
 
-      res.json(data); // ✅ IMPORTANT
-
-      // res.json(students);
+      res.json(data);
 
     } catch (error) {
       console.error("Error fetching students:", error);
       res.status(500).json({ error: "Internal server error" });
     }
   });
+  // app.get("/api/students", async (req, res) => {
+  //   try {
+  //     const { institution_id } = req.query;
+    
+  //     const [students]: any = await db.execute(
+  //       `SELECT 
+  //         s.*,
+          
+  //         c.category_name,
+  //         cg.grade,
+
+  //         sc.id as student_course_id,
+
+  //         sa.teacher_id,
+  //         sa.slot_id,
+  //         t.name as teacher_name,
+  //         ts.day_of_week,
+  //         ts.start_time,
+
+  //         COUNT(a.id) AS attended_classes,
+  //         c.classes AS total_classes
+
+  //       FROM students s
+
+  //       -- latest course
+  //       LEFT JOIN student_courses sc 
+  //         ON sc.id = (
+  //           SELECT sc2.id
+  //           FROM student_courses sc2
+  //           WHERE sc2.student_id = s.id
+  //           ORDER BY 
+  //             (sc2.status = 'active') DESC,  -- 🔥 prioritize active
+  //             sc2.id DESC
+  //           LIMIT 1
+  //         )
+
+  //       LEFT JOIN categories c 
+  //         ON COALESCE(sc.category_id, s.category_id) = c.id
+
+  //       LEFT JOIN category_grades cg 
+  //         ON COALESCE(sc.category_grade_id, s.category_grade_id) = cg.id
+
+  //       -- latest assignment
+  //       LEFT JOIN student_assignments sa 
+  //         ON sa.id = (
+  //           SELECT sa2.id
+  //           FROM student_assignments sa2
+  //           WHERE sa2.student_id = s.id
+  //           ORDER BY sa2.id DESC
+  //           LIMIT 1
+  //         )
+
+  //       LEFT JOIN teachers t 
+  //         ON sa.teacher_id = t.id
+
+  //       LEFT JOIN teacher_slots ts 
+  //         ON sa.slot_id = ts.id
+
+  //       -- 🔥 attendance join
+  //       LEFT JOIN attendance a 
+  //         ON a.student_course_id = sc.id 
+  //         AND a.status = 'Present'
+
+  //       WHERE s.institution_id = ?
+
+  //       GROUP BY s.id`,
+  //       [institution_id]
+  //     );
+
+  //     const data = students.map((s: any) => {
+  //       const attended = s.attended_classes || 0;
+  //       const total = s.total_classes || 0;
+
+  //       return {
+  //         ...s,
+  //         progress: `${attended}/${total}`,
+  //         // progress_status:
+  //         //   total > 0 && attended >= total ? "Completed" : "In Progress"
+  //         progress_status:
+  //           total === 0
+  //             ? "Not Started"
+  //             : attended >= total
+  //             ? "Completed"
+  //             : "In Progress"
+  //       };
+  //     });
+
+  //     res.json(data); // ✅ IMPORTANT
+
+  //     // res.json(students);
+
+  //   } catch (error) {
+  //     console.error("Error fetching students:", error);
+  //     res.status(500).json({ error: "Internal server error" });
+  //   }
+  // });
 
   app.post("/api/students", async (req, res) => {
     const conn = await db.getConnection();

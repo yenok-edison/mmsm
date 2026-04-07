@@ -24,10 +24,17 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { User, Institution, Teacher, Student, Attendance, Payment, TeacherSlot, Enquiry } from './types';
+// import dotenv from "dotenv";
+// dotenv.config();
 
 // --- Components ---
 
 // #8a1238
+
+console.log("---------  ENV  --------------");
+console.log(import.meta.env.VITE_API_URL);
+const API = import.meta.env.VITE_API_URL;
+
 
 const SidebarItem = ({ icon: Icon, label, active, onClick }: { icon: any, label: string, active: boolean, onClick: () => void }) => (
   <button
@@ -74,8 +81,9 @@ const StatCard = ({ label, value, icon: Icon, color }: { label: string, value: s
 );
 
 // --- Main App ---
-
 export default function App() {
+  localStorage.setItem("institution_id", 1);
+
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<string>('dashboard');
   const [loading, setLoading] = useState(false);
@@ -97,7 +105,9 @@ export default function App() {
   const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentMonth, setPaymentMonth] = useState(new Date().getMonth() + 1);
   const [paymentYear, setPaymentYear] = useState(new Date().getFullYear());
-  const [selectedInstitutionId, setSelectedInstitutionId] = useState<number | null>(null);
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState(
+    () => localStorage.getItem("institution_id") || 1
+  );
   const [assignmentError, setAssignmentError] = useState<string | null>(null);
 
   const [categories, setCategories] = useState([]);
@@ -109,11 +119,11 @@ export default function App() {
 
   
   useEffect(() => {
-    fetch("/api/categories")
+    fetch(`${API}/api/categories`)
     .then(res => res.json())
     .then(data => setCategories(data));
     
-    fetch("/api/category-grades")
+    fetch(`${API}/api/category-grades`)
     .then(res => res.json())
     .then(data => setGrades(data));
   }, []);
@@ -123,13 +133,13 @@ export default function App() {
 
   useEffect(() => {
     if (selectedInstitutionId) {
-      fetchStaffs();
+      localStorage.setItem("institution_id", selectedInstitutionId);
     }
   }, [selectedInstitutionId]);
 
   const fetchStaffs = async () => {
     try {
-      const res = await fetch(`/api/staffs/${selectedInstitutionId}`);
+      const res = await fetch(`${API}/api/staffs/${selectedInstitutionId}`);
       const data = await res.json();
       setStaffs(data);
     } catch (err) {
@@ -190,7 +200,7 @@ export default function App() {
   const [fees, setFees] = useState([]);
   
   useEffect(() => {
-    fetch("/api/fees")
+    fetch(`${API}/api/fees`)
       .then(res => res.json())
       .then(data => setFees(data))
       .catch(err => console.error(err));
@@ -240,11 +250,11 @@ export default function App() {
     setLoading(true);
     try {
       if (user?.role === 'super_admin') {
-        const resStats = await fetch('/api/stats/super');
+        const resStats = await fetch(`${API}/api/stats/super`);
         const statsData = await resStats.json();
         setStats(statsData);
 
-        const resInst = await fetch('/api/institutions');
+        const resInst = await fetch(`${API}/api/institutions`);
         const instData = await resInst.json();
         setInstitutions(instData);
 
@@ -252,16 +262,16 @@ export default function App() {
         if (selectedInstitutionId) {
           const instId = selectedInstitutionId;
           if (view === 'dashboard') {
-            const res = await fetch(`/api/stats/inst/${instId}`);
+            const res = await fetch(`${API}/api/stats/inst/${instId}`);
             setStats(await res.json());
             
             const today = new Date().toLocaleDateString('en-CA');
-            const resAtt = await fetch(`/api/attendance?institution_id=${instId}&date=${today}`);
+            const resAtt = await fetch(`${API}/api/attendance?institution_id=${instId}&date=${today}`);
             setAttendance(await resAtt.json());
 
             // Fetch today's enquiries for dashboard
           
-            const resEnq = await fetch(`/api/enquiries?institution_id=${instId}`);
+            const resEnq = await fetch(`${API}/api/enquiries?institution_id=${instId}`);
             const allEnq = await resEnq.json();
 
             const todayEnquiries = allEnq.filter((e: any) => new Date(e.date).toLocaleDateString("en-CA") === today)
@@ -269,34 +279,34 @@ export default function App() {
             setEnquiries(todayEnquiries);
             
           } else if (view === 'teachers') {
-            const res = await fetch(`/api/teachers?institution_id=${instId}`);
+            const res = await fetch(`${API}/api/teachers?institution_id=${instId}`);
             setTeachers(await res.json());
           } else if (view === 'students') {
-            const res = await fetch(`/api/students?institution_id=${instId}`);
+            const res = await fetch(`${API}/api/students?institution_id=${instId}`);
             setStudents(await res.json());
           } else if (view === 'attendance') {
-            const res = await fetch(`/api/attendance?institution_id=${instId}&date=${attendanceDate}`);
+            const res = await fetch(`${API}/api/attendance?institution_id=${instId}&date=${attendanceDate}`);
             setAttendance(await res.json());
           } else if (view === 'payments') {
-            const res = await fetch(`/api/payments?institution_id=${instId}&month=${paymentMonth}&year=${paymentYear}`);
+            const res = await fetch(`${API}/api/payments?institution_id=${instId}&month=${paymentMonth}&year=${paymentYear}`);
             setPayments(await res.json());
           } else if (view === 'enquiries') {
-            const res = await fetch(`/api/enquiries?institution_id=${instId}`);
+            const res = await fetch(`${API}/api/enquiries?institution_id=${instId}`);
             setEnquiries(await res.json());
           }
         }
       } else if (user?.role === 'inst_admin') {
         const instId = user.institution_id;
         if (view === 'dashboard') {
-          const res = await fetch(`/api/stats/inst/${instId}`);
+          const res = await fetch(`${API}/api/stats/inst/${instId}`);
           setStats(await res.json());
           // Also fetch today's classes for dashboard
           const today = new Date().toLocaleDateString('en-CA');
-          const resAtt = await fetch(`/api/attendance?institution_id=${instId}&date=${today}`);
+          const resAtt = await fetch(`${API}/api/attendance?institution_id=${instId}&date=${today}`);
           setAttendance(await resAtt.json());
 
          
-          const resEnq = await fetch(`/api/enquiries?institution_id=${instId}`);
+          const resEnq = await fetch(`${API}/api/enquiries?institution_id=${instId}`);
           const allEnq = await resEnq.json();
 
 
@@ -305,26 +315,26 @@ export default function App() {
           setEnquiries(todayEnquiries);
           
         } else if (view === 'teachers') {
-          const res = await fetch(`/api/teachers?institution_id=${instId}`);
+          const res = await fetch(`${API}/api/teachers?institution_id=${instId}`);
           setTeachers(await res.json());
         } else if (view === 'students') {
           const [studentsRes, teachersRes] = await Promise.all([
-            fetch(`/api/students?institution_id=${instId}`),
-            fetch(`/api/teachers?institution_id=${instId}`)
+            fetch(`${API}/api/students?institution_id=${instId}`),
+            fetch(`${API}/api/teachers?institution_id=${instId}`)
           ]);
 
           setStudents(await studentsRes.json());
           setTeachers(await teachersRes.json()); 
         } else if (view === 'attendance') {
-          const res = await fetch(`/api/attendance?institution_id=${instId}&date=${attendanceDate}`);
+          const res = await fetch(`${API}/api/attendance?institution_id=${instId}&date=${attendanceDate}`);
           setAttendance(await res.json());
         } else if (view === 'payments') {
-          const res = await fetch(`/api/payments?institution_id=${instId}&month=${paymentMonth}&year=${paymentYear}`);
+          const res = await fetch(`${API}/api/payments?institution_id=${instId}&month=${paymentMonth}&year=${paymentYear}`);
           setPayments(await res.json());
         } else if (view === 'enquiries') {
           const [enqRes, staffRes] = await Promise.all([
-            fetch(`/api/enquiries?institution_id=${instId}`),
-            fetch(`/api/staffs?institution_id=${instId}`)
+            fetch(`${API}/api/enquiries?institution_id=${instId}`),
+            fetch(`${API}/api/staffs?institution_id=${instId}`)
           ]);
 
           const enqData = await enqRes.json();
@@ -357,7 +367,7 @@ export default function App() {
     setError(null);
 
     try {
-      const res = await fetch('/api/login', {
+      const res = await fetch(`${API}/api/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: loginEmail, password: loginPassword })
@@ -391,7 +401,7 @@ export default function App() {
   const handleAddInstitution = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const url = editingInstitution ? `/api/institutions/${editingInstitution.id}` : '/api/institutions';
+      const url = editingInstitution ? `${API}/api/institutions/${editingInstitution.id}` : `${API}/api/institutions`;
       const method = editingInstitution ? 'PATCH' : 'POST';
       const res = await fetch(url, {
         method,
@@ -421,7 +431,7 @@ export default function App() {
     e.preventDefault();
     try {
       const instId = user?.role === 'super_admin' ? selectedInstitutionId : user?.institution_id;
-      const url = editingTeacher ? `/api/teachers/${editingTeacher.id}` : '/api/teachers';
+      const url = editingTeacher ? `${API}/api/teachers/${editingTeacher.id}` : '${API}/api/teachers';
       const method = editingTeacher ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
@@ -451,7 +461,7 @@ export default function App() {
     e.preventDefault();
     try {
       const instId = user?.role === 'super_admin' ? selectedInstitutionId : user?.institution_id;
-      const url = editingStudent ? `/api/students/${editingStudent.id}` : '/api/students';
+      const url = editingStudent ? `${API}/api/students/${editingStudent.id}` : `${API}/api/students`;
       const method = editingStudent ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
@@ -481,7 +491,7 @@ export default function App() {
     e.preventDefault();
     try {
       const instId = user?.role === 'super_admin' ? selectedInstitutionId : user?.institution_id;
-      const url = enquiryForm.id ? `/api/enquiries/${enquiryForm.id}` : '/api/enquiries';
+      const url = enquiryForm.id ? `${API}/api/enquiries/${enquiryForm.id}` : `${API}/api/enquiries`;
     
       // const method = enquiryForm.id ? 'PATCH' : 'POST';
       const method = enquiryForm.id ? 'PUT' : 'POST';
@@ -535,10 +545,10 @@ export default function App() {
     
     try {
       let url = '';
-      if (deleteConfig.type === 'institution') url = `/api/institutions/${deleteConfig.id}`;
-      else if (deleteConfig.type === 'teacher') url = `/api/teachers/${deleteConfig.id}`;
-      else if (deleteConfig.type === 'student') url = `/api/students/${deleteConfig.id}`;
-      else if (deleteConfig.type === 'enquiry') url = `/api/enquiries/${deleteConfig.id}`;
+      if (deleteConfig.type === 'institution') url = `${API}/api/institutions/${deleteConfig.id}`;
+      else if (deleteConfig.type === 'teacher') url = `${API}/api/teachers/${deleteConfig.id}`;
+      else if (deleteConfig.type === 'student') url = `${API}/api/students/${deleteConfig.id}`;
+      else if (deleteConfig.type === 'enquiry') url = `${API}/api/enquiries/${deleteConfig.id}`;
 
       const res = await fetch(url, { method: 'DELETE' });
       if (res.ok) {
@@ -553,7 +563,7 @@ export default function App() {
   const fetchAttendance = async () => {
     try {
       const res = await fetch(
-        `/api/attendance?date=${attendanceDate}&institution_id=${selectedInstitutionId}`
+        `${API}/api/attendance?date=${attendanceDate}&institution_id=${selectedInstitutionId}`
       );
 
       const data = await res.json();
@@ -567,7 +577,7 @@ export default function App() {
 
   // const handleMarkAttendance = async (student_course_id, slot_id, status) => {
   //   try {
-  //     await fetch("/api/attendance", {
+  //     await fetch(`${API}/api/attendance`, {
   //       method: "POST",
   //       headers: {
   //         "Content-Type": "application/json"
@@ -595,7 +605,7 @@ export default function App() {
   // };
   const handleMarkAttendance = async (student_course_id, slot_id, status) => {
     try {
-      await fetch("/api/attendance", {
+      await fetch(`${API}/api/attendance`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -653,15 +663,44 @@ export default function App() {
     setShowGradeModal(true);
   };
 
+  // const fetchStudents = async () => {
+  //   try {
+  //     const res = await fetch(
+  //       `${API}/api/students?institution_id=${selectedInstitutionId}`
+  //     );
+
+  //     const data = await res.json();
+  //     console.log("NEW DATA:", data);
+  //     setStudents([...data]);
+  //     // setStudents(data);
+  //   } catch (err) {
+  //     console.error("Error fetching students:", err);
+  //   }
+  // };
+  
   const fetchStudents = async () => {
+    if (!selectedInstitutionId) {
+      console.log("❌ Skipping fetch - no institution_id");
+      return; // 🚫 STOP here
+    }
+
     try {
       const res = await fetch(
-        `/api/students?institution_id=${selectedInstitutionId}`
+        `${API}/api/students?institution_id=${selectedInstitutionId}`
       );
 
       const data = await res.json();
-
-      setStudents(data);
+      console.log("NEW DATA:", data);
+      // if (data.length > 0) {
+      if (Array.isArray(data)) {
+        setStudents([...data]); // ✅ ALWAYS use API result
+      }
+      // setStudents([...data]);
+      // }
+      // setStudents([...data]);
+      // await fetchStudents();
+      // await handleSaveNextGrade(); // updates DB
+      // fetchStudents();
     } catch (err) {
       console.error("Error fetching students:", err);
     }
@@ -674,7 +713,7 @@ export default function App() {
     }
 
     try {
-      const res = await fetch("/api/student-course/upgrade", {
+      const res = await fetch(`${API}/api/student-course/upgrade`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -692,7 +731,7 @@ export default function App() {
       if (res.ok) {
         setShowGradeModal(false);   // ✅ close modal
         setSelectedGrade("");       // ✅ reset
-        await fetchStudents();            // ✅ refresh
+        // fetchStudents();            // ✅ refresh
       }
     } catch (err) {
       console.error("Error upgrading grade:", err);
@@ -719,7 +758,7 @@ export default function App() {
   const handleCollectPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch('/api/payments', {
+      await fetch(`${API}/api/payments`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -744,7 +783,7 @@ export default function App() {
     e.preventDefault();
     setAssignmentError(null);
     try {
-      const res = await fetch('/api/assignments', {
+      const res = await fetch(`${API}/api/assignments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -771,7 +810,7 @@ export default function App() {
   };
 
   const fetchTeacherSlots = async (teacherId: number) => {
-    const res = await fetch(`/api/teachers/${teacherId}/slots`);
+    const res = await fetch(`${API}/api/teachers/${teacherId}/slots`);
     setTeacherSlots(await res.json());
   };
 
@@ -787,7 +826,7 @@ export default function App() {
         // Check if already exists to avoid unique constraint errors if any (though we don't have one)
         const exists = teacherSlots.some(s => s.day_of_week === slotForm.day && s.start_time === start);
         if (!exists) {
-          await fetch(`/api/teachers/${selectedTeacherForSlots.id}/slots`, {
+          await fetch(`${API}/api/teachers/${selectedTeacherForSlots.id}/slots`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ day_of_week: slotForm.day, start_time: start, end_time: end })
@@ -811,7 +850,7 @@ export default function App() {
     );
 
     try {
-      await fetch(`/api/students/${student.id}/status`, {
+      await fetch(`${API}/api/students/${student.id}/status`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json"
@@ -833,7 +872,7 @@ export default function App() {
   const handlePromote = async (student) => {
     const nextGradeId = prompt("Enter next grade ID");
 
-    await fetch("/api/promote-student", {
+    await fetch(`${API}/api/promote-student`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -841,7 +880,7 @@ export default function App() {
         next_grade_id: nextGradeId
       })
     });
-
+    await fetchStudents();
     alert("Student promoted!");
   };
 
