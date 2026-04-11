@@ -431,7 +431,7 @@ export default function App() {
     e.preventDefault();
     try {
       const instId = user?.role === 'super_admin' ? selectedInstitutionId : user?.institution_id;
-      const url = editingTeacher ? `${API}/api/teachers/${editingTeacher.id}` : '${API}/api/teachers';
+      const url = editingTeacher ? `${API}/api/teachers/${editingTeacher.id}` : `${API}/api/teachers`;
       const method = editingTeacher ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
