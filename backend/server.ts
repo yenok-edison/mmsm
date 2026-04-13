@@ -880,8 +880,6 @@ async function startServer() {
         }
       }
 
-      console.log("Final maxCapacity:", maxCapacity);
-      console.log("Current count:", currentAssignments.length);
 
       if (currentAssignments.length >= maxCapacity) {
         await connection.rollback();
@@ -980,13 +978,6 @@ async function startServer() {
   app.post("/api/attendance", async (req, res) => {
     try {
       const { student_course_id, date, slot_id, status } = req.body;
-
-      console.log({
-        student_course_id,
-        date,
-        slot_id,
-        status
-      });
 
       // ✅ Validation (VERY IMPORTANT)
       if (!student_course_id || !date || !slot_id || !status) {
@@ -1256,6 +1247,7 @@ async function startServer() {
       const safeMode = mode ?? null;
       const safeDate = payment_date ?? null;
       const safePaymentMethod = payment_methods ?? null;
+      
 
       // ✅ 1. Get active course grade
       const [courseRows]: any = await db.execute(
@@ -1265,7 +1257,6 @@ async function startServer() {
         LIMIT 1`,
         [student_id]
       );
-
       const category_grade_id = courseRows[0]?.category_grade_id ?? null;
 
       // ✅ 2. Get payment method
@@ -1293,6 +1284,7 @@ async function startServer() {
 
       let total_fee;
       let previous_due;
+      const finalPaymentMethod = payment_methods ?? rows[0].payment_methods;
 
       if (rows.length > 0) {
         // 🔁 UPDATE EXISTING
@@ -1340,7 +1332,7 @@ async function startServer() {
             status,
             safeDate,
             safeMode,
-            safePaymentMethod,
+            finalPaymentMethod,
             current_instalment,
             rows[0].id
           ]
@@ -1710,7 +1702,7 @@ async function startServer() {
             COALESCE(SUM(
               CASE 
                 WHEN p.status != 'Paid' 
-                THEN (p.fee_amount - p.paid_amount) 
+                THEN (p.fee_amount - p.paid_amount)
                 ELSE 0 
               END
             ), 0) as pending_payments
@@ -1772,7 +1764,7 @@ async function startServer() {
         `SELECT COALESCE(SUM(
             CASE 
               WHEN p.status != 'Paid' 
-              THEN (p.fee_amount - p.paid_amount)
+              THEN p.paid_amount
               ELSE 0 
             END
           ), 0) as total
